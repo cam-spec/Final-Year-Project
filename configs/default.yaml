@@ -1,0 +1,48 @@
+# Default experiment configuration.
+# Every run saves a copy of its resolved config next to its results.
+# Fix these settings before the final test run (proposal: "configurations and
+# threshold rules will be fixed before final testing").
+
+data:
+  root: data/VisA                 # folder that contains pcb1/ ... pcb4/ and split_csv/
+  split_csv: split_csv/1cls.csv   # official VisA one-class split
+  splits_dir: splits              # where our reproducible train/val/test CSVs are written
+  categories: [pcb1, pcb2, pcb3, pcb4]
+  val_fraction: 0.2               # share of each category's normal training pool held out
+  seed: 42
+  image_size: 256                 # images resized to image_size x image_size (no crop, so edge defects are kept)
+  num_workers: 2                  # DataLoader workers (set 0 if Windows complains)
+  batch_size: 16
+
+threshold:
+  val_percentile: 95              # image threshold = 95th percentile of normal validation scores
+
+postprocess:
+  gaussian_sigma: 4               # smoothing applied to anomaly maps (standard for these methods)
+
+models:
+  padim:
+    backbone: resnet18
+    layers: [layer1, layer2, layer3]
+    reduced_dim: 100              # random channel subset, as in Defard et al. (2020) for ResNet18
+    cov_eps: 0.01
+  patchcore:
+    backbone: wide_resnet50_2
+    layers: [layer2, layer3]
+    feature_dim: 1024             # channel pooling target, as in Roth et al. (2022)
+    coreset_ratio: 0.01
+    projection_dim: 128           # random projection used only for coreset selection
+    num_neighbors: 9
+    store_fp16: true              # halves memory for the feature bank before coreset selection
+  stfpm:
+    backbone: resnet18
+    layers: [layer1, layer2, layer3]
+    epochs: 100
+    lr: 0.4                       # SGD settings from Wang et al. (2021)
+    momentum: 0.9
+    weight_decay: 0.0001
+    patience: 10                  # early stopping on NORMAL validation loss (no test data used)
+
+output:
+  results_dir: results
+  save_heatmaps: 12               # number of example heatmaps saved per run

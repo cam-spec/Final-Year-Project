@@ -1,0 +1,11 @@
+[project]
+name = "fyp-ad"
+version = "0.1.0"
+description = "Visual defect detection and localisation on VisA PCB images (NCI Final Year Project)"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

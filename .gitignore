@@ -1,0 +1,9 @@
+# data is never committed (licence + size); results are regenerated
+data/
+results/**/model.pt
+__pycache__/
+*.pyc
+.venv/
+audit_synthetic/
+splits_synthetic/
+.pytest_cache/

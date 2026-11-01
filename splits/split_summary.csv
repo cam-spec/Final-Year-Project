@@ -1,0 +1,13 @@
+category,split,n_images,n_normal,n_anomaly
+pcb1,train,723,723,0
+pcb1,val,181,181,0
+pcb1,test,200,100,100
+pcb2,train,721,721,0
+pcb2,val,180,180,0
+pcb2,test,200,100,100
+pcb3,train,724,724,0
+pcb3,val,181,181,0
+pcb3,test,201,101,100
+pcb4,train,723,723,0
+pcb4,val,181,181,0
+pcb4,test,201,101,100
