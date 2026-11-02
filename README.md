@@ -46,6 +46,20 @@ python scripts/summarise_results.py --tag pilot
 streamlit run app/streamlit_app.py
 ```
 
+## Using another domain (broad first, specialise later)
+
+The pipeline is domain-agnostic. `scripts/make_folder_split.py` converts an MVTec-style dataset
+(train/good, test/<defect>, ground_truth) or any pair of normal / defect folders (e.g. SDNET2018
+cracked vs uncracked concrete) into the same split CSV. Everything else runs unchanged:
+
+```bash
+python scripts/make_folder_split.py folders --root data/SDNET2018 --category decks --normal D/UD --defect D/CD
+python scripts/make_splits.py data.root=data/SDNET2018 "data.categories=[decks]" data.splits_dir=splits_sdnet
+python scripts/run_experiment.py --model padim --category decks data.root=data/SDNET2018 "data.categories=[decks]" data.splits_dir=splits_sdnet
+```
+
+Datasets without pixel masks give image-level metrics only (pixel metrics are reported as NaN).
+
 ## Experimental protocol
 
 | Item | Setting | Why |
