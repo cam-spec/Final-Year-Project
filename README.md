@@ -26,7 +26,7 @@ src/fyp_ad/
   metrics.py                image AUROC/AP/P/R/F1/FPR/FNR, pixel AUROC/AP/AUPRO@30%
   experiment.py             fit -> threshold on val -> evaluate on test -> save everything
   inference.py              loads a saved run; used by the app and the consistency check
-scripts/                    audit_dataset, make_splits, run_experiment, summarise_results, check_consistency
+scripts/                    audit_dataset, check_near_duplicates, make_splits, run_experiment, summarise_results, check_consistency
 app/streamlit_app.py        inspection demo
 tests/                      unit tests + an end-to-end smoke test on synthetic VisA-format data
 docs/                       run guide, project status and plan
@@ -41,6 +41,7 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 python -m pytest -q                                            # 6 tests, ~30 s
 python scripts/audit_dataset.py                                # -> audit/
+python scripts/check_near_duplicates.py                        # are look-alike boards real copies?
 python scripts/run_experiment.py --model padim --category pcb1 --tag pilot
 python scripts/summarise_results.py --tag pilot
 streamlit run app/streamlit_app.py
