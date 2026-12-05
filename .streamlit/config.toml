@@ -1,0 +1,8 @@
+[client]
+toolbarMode = "minimal"
+
+[theme]
+primaryColor = "#1f6feb"
+
+[server]
+maxUploadSize = 200

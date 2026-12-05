@@ -27,7 +27,8 @@ src/fyp_ad/
   experiment.py             fit -> threshold on val -> evaluate on test -> save everything
   inference.py              loads a saved run; used by the app and the consistency check
 scripts/                    audit_dataset, check_near_duplicates, make_splits, run_experiment, summarise_results, check_consistency
-app/streamlit_app.py        inspection demo
+app/streamlit_app.py        inspection app: Inspect / Compare methods / Set up a new product
+src/fyp_ad/product.py       train a detector for a new product from a folder of good images
 tests/                      unit tests + an end-to-end smoke test on synthetic VisA-format data
 docs/                       run guide, project status and plan
 ```
@@ -46,6 +47,21 @@ python scripts/run_experiment.py --model padim --category pcb1 --tag pilot
 python scripts/summarise_results.py --tag pilot
 streamlit run app/streamlit_app.py
 ```
+
+## The inspection app
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+* **Inspect** - upload photos, point at a folder, or take a webcam snapshot; each image gets OK / DEFECT,
+  an anomaly heatmap and a score against the product's threshold; download a CSV inspection report.
+* **Compare methods** - PaDiM vs PatchCore vs STFPM on the same product (accuracy, false alarms, missed
+  defects, localisation, speed, memory) with example heatmaps. The best method is the app's default.
+* **Set up a new product** - give it a folder of good images (and optionally defective ones to measure
+  performance); it trains, sets its own threshold and saves a detector. No labelling.
+
+Intended user: a quality inspector at a small manufacturer. Flags are suggestions for a human, not final decisions.
 
 ## Using another domain (broad first, specialise later)
 
