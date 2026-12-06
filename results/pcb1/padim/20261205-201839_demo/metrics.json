@@ -1,0 +1,53 @@
+{
+  "model": "padim",
+  "category": "pcb1",
+  "run_dir": "results/pcb1/padim/20261205-201839_demo",
+  "tag": "demo",
+  "n_train": 723,
+  "n_val": 181,
+  "n_test_normal": 100,
+  "n_test_anomaly": 100,
+  "image_auroc": 0.8903000000000001,
+  "image_ap": 0.846228210579191,
+  "threshold": 13.9071044921875,
+  "tp": 63,
+  "fp": 12,
+  "tn": 88,
+  "fn": 37,
+  "precision": 0.84,
+  "recall": 0.63,
+  "f1": 0.72,
+  "false_alarm_rate": 0.12,
+  "missed_defect_rate": 0.37,
+  "specificity": 0.88,
+  "balanced_accuracy": 0.755,
+  "pixel_auroc": 0.9905687902418229,
+  "pixel_ap": 0.3235410300835361,
+  "pixel_aupro_30": 0.903362314236854,
+  "val_false_alarm_rate": 0.049723756906077346,
+  "fit_seconds": 43.597513666,
+  "peak_rss_mb_fit": 1834.6,
+  "peak_rss_mb_inference": 1599.2,
+  "ms_per_image_batched": 33.53764436999967,
+  "ms_per_image_single": 23.92087500001594,
+  "fit_info": {
+    "n_train_images": 723,
+    "patch_grid": [
+      64,
+      64
+    ],
+    "embedding_dim": 100,
+    "fit_seconds": 43.597513666
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "processor": "arm",
+    "cpu_logical_cores": 8,
+    "ram_gb": 8.6,
+    "python": "3.9.6",
+    "torch": "2.8.0",
+    "torch_threads": 4,
+    "cuda_available": false,
+    "pretrained_disabled": false
+  }
+}

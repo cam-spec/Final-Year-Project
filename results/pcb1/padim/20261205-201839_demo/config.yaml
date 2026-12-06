@@ -1,0 +1,51 @@
+data:
+  root: data/VisA
+  split_csv: split_csv/1cls.csv
+  splits_dir: splits
+  categories:
+  - pcb1
+  - pcb2
+  - pcb3
+  - pcb4
+  val_fraction: 0.2
+  seed: 42
+  image_size: 256
+  num_workers: 2
+  batch_size: 16
+threshold:
+  val_percentile: 95
+postprocess:
+  gaussian_sigma: 4
+models:
+  padim:
+    backbone: resnet18
+    layers:
+    - layer1
+    - layer2
+    - layer3
+    reduced_dim: 100
+    cov_eps: 0.01
+  patchcore:
+    backbone: wide_resnet50_2
+    layers:
+    - layer2
+    - layer3
+    feature_dim: 1024
+    coreset_ratio: 0.01
+    projection_dim: 128
+    num_neighbors: 9
+    store_fp16: true
+  stfpm:
+    backbone: resnet18
+    layers:
+    - layer1
+    - layer2
+    - layer3
+    epochs: 100
+    lr: 0.4
+    momentum: 0.9
+    weight_decay: 0.0001
+    patience: 10
+output:
+  results_dir: results
+  save_heatmaps: 12
