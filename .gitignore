@@ -7,3 +7,4 @@ __pycache__/
 audit_synthetic/
 splits_synthetic/
 .pytest_cache/
+.DS_Store

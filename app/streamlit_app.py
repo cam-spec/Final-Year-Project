@@ -2,7 +2,8 @@
 
     streamlit run app/streamlit_app.py
 
-Three parts:
+Four parts:
+  Overview              the problem, how it works, who it is for, headline results
   Inspect               photos / a folder / a webcam snapshot -> OK or DEFECT + heatmap + report
   Compare methods       PaDiM vs PatchCore vs STFPM on the same product (the research question)
   Set up a new product  train a detector from a folder of GOOD images only (no labelling)
@@ -16,6 +17,9 @@ import os
 import sys
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -34,6 +38,17 @@ METHOD_NOTES = {
     "patchcore": "Usually the most accurate in published results. Compares patches to a memory of normal patches.",
     "stfpm": "Teacher-student network. Slowest to train on a CPU (can take an hour or more).",
 }
+
+PRODUCT_NAMES = {
+    "pcb1": "PCB1 · ultrasonic sensor board", "pcb2": "PCB2 · circuit board", "pcb3": "PCB3 · circuit board",
+    "pcb4": "PCB4 · circuit board", "candle": "Candles",
+}
+METHOD_COLOURS = {"padim": "#8a94a6", "patchcore": "#1f6feb", "stfpm": "#e07b39"}
+
+
+def pname(p: str) -> str:
+    return PRODUCT_NAMES.get(p, p.replace("_", " ").capitalize())
+
 
 st.set_page_config(page_title="Visual Defect Inspection", page_icon="🔍", layout="wide")
 
@@ -90,6 +105,69 @@ def resolve_data_root(det: Detector) -> Path:
     return r if r.is_absolute() else ROOT / r
 
 
+DEMO_CASES = {
+    "✅ Defect caught": "A defective product that the detector flags, with the heatmap on the fault.",
+    "⚠️ Defect missed": "A defective product scored below the threshold: usually a very small defect.",
+    "🚩 False alarm": "A good product that the detector flags: shows what confuses it.",
+    "👍 Good product passes": "A good product that passes inspection.",
+}
+
+
+def demo_examples(scores_file: Path) -> dict:
+    """Pick one test image per demo case from a run's saved scores (no extra inference)."""
+    sc = pd.read_csv(scores_file)
+    t = sc[sc["split"] == "test"]
+    out = {}
+    pools = {
+        "✅ Defect caught": (t[(t.label == 1) & (t.flagged == 1)], False),
+        "⚠️ Defect missed": (t[(t.label == 1) & (t.flagged == 0)], True),
+        "🚩 False alarm": (t[(t.label == 0) & (t.flagged == 1)], False),
+        "👍 Good product passes": (t[(t.label == 0) & (t.flagged == 0)], True),
+    }
+    for case, (pool, ascending) in pools.items():
+        if len(pool):
+            r = pool.sort_values("score", ascending=ascending).iloc[0]
+            out[case] = (r["image"], int(r["label"]))
+    return out
+
+
+def tradeoff_figure(lat: pd.DataFrame):
+    """Defects caught vs false alarms (left) and set-up time (right), one bar per method."""
+    ms = list(lat.index)
+    names = [METHODS.get(m, m) for m in ms]
+    colours = [METHOD_COLOURS.get(m, "#888") for m in ms]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.8), gridspec_kw={"width_ratios": [1.6, 1]})
+    x = np.arange(len(ms))
+    w = 0.38
+    rec = 100 * lat["recall"].astype(float).to_numpy()
+    far = 100 * lat["false_alarm_rate"].astype(float).to_numpy()
+    b1 = a1.bar(x - w / 2, rec, w, color=colours, label="Defects caught (higher is better)")
+    b2 = a1.bar(x + w / 2, far, w, color=colours, alpha=0.4, hatch="//", label="False alarms (lower is better)")
+    for bars in (b1, b2):
+        for b in bars:
+            a1.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.5, f"{b.get_height():.0f}%",
+                    ha="center", fontsize=9)
+    a1.set_xticks(x, names)
+    a1.set_ylim(0, 118)
+    a1.set_ylabel("% of test images")
+    a1.set_title("Defects caught vs false alarms", fontsize=11)
+    a1.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=2, frameon=False)
+    if "fit_seconds" in lat:
+        fit = lat["fit_seconds"].astype(float).to_numpy()
+        a2.barh(names, fit, color=colours)
+        for i, v in enumerate(fit):
+            a2.text(v * 1.15, i, f"{v / 60:.0f} min" if v >= 120 else f"{v:.0f} s", va="center", fontsize=9)
+        a2.set_xscale("log")
+        a2.set_xlim(min(fit) / 2, max(fit) * 8)
+        a2.invert_yaxis()
+        a2.set_xlabel("seconds (log scale)")
+        a2.set_title("Time to set up a new product", fontsize=11)
+    for a in (a1, a2):
+        a.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    return fig
+
+
 # ------------------------------------------------------------------ sidebar
 runs = find_runs()
 
@@ -99,13 +177,13 @@ with st.sidebar:
     det = None
     if len(runs):
         products = sorted(runs["product"].unique(), key=lambda p: (not p.startswith("pcb"), p))
-        product = st.selectbox("Product", products,
+        product = st.selectbox("Product", products, format_func=pname,
                                help="Each product has its own detector, trained on its good images.")
         latest = latest_per_method(runs, product)
         best = best_method(latest)
         options = list(latest.index)
         method = st.selectbox("Method", options, index=options.index(best),
-                              format_func=lambda m: METHODS.get(m, m) + ("  (best)" if m == best else ""))
+                              format_func=lambda m: METHODS.get(m, m) + ("  (recommended)" if m == best else ""))
         row = latest.loc[method]
         det = get_detector(row["path"])
         st.caption(METHOD_NOTES.get(method, ""))
@@ -126,19 +204,71 @@ with st.sidebar:
     st.caption("Research prototype (NCI Final Year Project). Flags are suggestions for a human "
                "inspector, not final decisions. Scores are anomaly scores, not probabilities.")
 
-tab_inspect, tab_compare, tab_setup = st.tabs(["🔍 Inspect", "📊 Compare methods", "➕ Set up a new product"])
+tab_overview, tab_inspect, tab_compare, tab_setup = st.tabs(
+    ["🏠 Overview", "🔍 Inspect", "📊 Compare methods", "➕ Set up a new product"])
+
+# ------------------------------------------------------------------ OVERVIEW
+with tab_overview:
+    st.header("Find defects using only photos of good products")
+    st.markdown("Manual visual inspection is slow and inconsistent, and defects are **rare and varied**, so "
+                "collecting thousands of labelled defect photos to train a normal detector is impractical. "
+                "This tool learns what a **good** product looks like and flags anything unusual, showing "
+                "**where** it is.")
+    c1, c2, c3 = st.columns(3)
+    with c1.container(border=True):
+        st.markdown("**1 · Learn normal**  \nTrain on photos of good products only. No labelling.")
+    with c2.container(border=True):
+        st.markdown("**2 · Set a threshold**  \nChosen from good validation photos, so about 95% of good "
+                    "products pass.")
+    with c3.container(border=True):
+        st.markdown("**3 · Inspect**  \nEach photo gets OK or DEFECT, a score and a heatmap of the "
+                    "suspected fault.")
+    st.markdown("**Who it is for:** a quality inspector at a small or medium manufacturer, who checks "
+                "products by hand and is not a data scientist. Runs locally, so no images leave the computer.")
+    st.markdown("**Research question:** which unsupervised method (PaDiM, PatchCore or STFPM) works best for "
+                "finding and locating defects on circuit boards, and what are the trade-offs?")
+    if det is not None and len(latest) > 1 and "recall" in latest:
+        lt = latest.dropna(subset=["recall"])
+        st.subheader(f"Results so far on {pname(product)}")
+        k1, k2, k3 = st.columns(3)
+        r = lt["recall"].astype(float).idxmax()
+        f = lt["false_alarm_rate"].astype(float).idxmin()
+        k1.metric("Catches the most defects", METHODS.get(r, r), f"{100 * float(lt.loc[r, 'recall']):.0f}% caught",
+                  delta_color="off")
+        k2.metric("Fewest false alarms", METHODS.get(f, f),
+                  f"{100 * float(lt.loc[f, 'false_alarm_rate']):.0f}% of good products flagged", delta_color="off")
+        if "fit_seconds" in lt:
+            q = lt["fit_seconds"].astype(float).idxmin()
+            k3.metric("Fastest to set up", METHODS.get(q, q), f"{float(lt.loc[q, 'fit_seconds']):.0f} s",
+                      delta_color="off")
+        st.caption("No method wins on every measure: choosing one is a trade-off between missed defects, "
+                   "false alarms and set-up time. See Compare methods.")
 
 # ------------------------------------------------------------------ INSPECT
 with tab_inspect:
     if det is None:
         st.info("Set up a product first (third tab).")
     else:
-        st.subheader(f"Inspect: {det.category} · {METHODS.get(det.model_name, det.model_name)}")
-        source = st.radio("Image source", ["Upload photos", "Folder on this computer", "Webcam snapshot",
-                                           "Example from the test set"], horizontal=True)
+        st.subheader(f"Inspect: {pname(det.category)} · {METHODS.get(det.model_name, det.model_name)}")
+        source = st.radio("Image source", ["Demo examples", "Upload photos", "Folder on this computer",
+                                           "Webcam snapshot", "Example from the test set"], horizontal=True)
         items: list[tuple[str, Image.Image]] = []
 
-        if source == "Upload photos":
+        scores_file = Path(row["path"]).parent / "scores.csv"
+        if source == "Demo examples":
+            ex = demo_examples(scores_file) if scores_file.exists() else {}
+            if not ex:
+                st.info("Demo examples need a run with a test set (defect images).")
+            else:
+                case = st.radio("Example", list(ex), horizontal=True, label_visibility="collapsed")
+                st.caption(DEMO_CASES[case])
+                img_path, lab = ex[case]
+                p = Path(img_path) if Path(img_path).is_absolute() else resolve_data_root(det) / img_path
+                if p.exists():
+                    items = [(f"{p.name} (truth: {'defective' if lab else 'good'})", Image.open(p).convert("RGB"))]
+                else:
+                    st.error(f"Image not found: {p}. Is the dataset in data/VisA?")
+        elif source == "Upload photos":
             ups = st.file_uploader("Photos of the product", type=[e[1:] for e in IMAGE_EXT],
                                    accept_multiple_files=True)
             items = [(u.name, Image.open(u).convert("RGB")) for u in ups or []]
@@ -160,7 +290,6 @@ with tab_inspect:
             if shot:
                 items = [("webcam.jpg", Image.open(shot).convert("RGB"))]
         else:
-            scores_file = Path(row["path"]).parent / "scores.csv"
             if not scores_file.exists():
                 st.warning("This run has no saved test set.")
             else:
@@ -250,7 +379,7 @@ with tab_compare:
     if not len(runs):
         st.info("No results yet.")
     else:
-        st.subheader(f"How do the three methods compare on {product}?")
+        st.subheader(f"How do the methods compare on {pname(product)}?")
         lat = latest.copy()
         cols = {"image_auroc": "Image AUROC", "image_ap": "Avg precision", "recall": "Defects caught",
                 "false_alarm_rate": "False alarms", "missed_defect_rate": "Missed defects",
@@ -268,14 +397,14 @@ with tab_compare:
             st.caption("Not run yet on this product: " + ", ".join(missing))
 
         if "image_auroc" in lat and lat["image_auroc"].notna().any():
-            st.success(f"**Best on {product} so far: {METHODS.get(best, best)}** "
-                       f"(highest image AUROC, {fmt(lat.loc[best, 'image_auroc'])}).")
-            chart = pd.DataFrame({
-                "Image AUROC (higher is better)": lat["image_auroc"].astype(float),
-                "False alarms (lower is better)": lat.get("false_alarm_rate", pd.Series(dtype=float)).astype(float),
-                "Defects caught (higher is better)": lat.get("recall", pd.Series(dtype=float)).astype(float),
-            }, index=[METHODS.get(m, m) for m in lat.index])
-            st.bar_chart(chart, stack=False, height=320)
+            st.success(f"**Recommended for {pname(product)}: {METHODS.get(best, best)}** "
+                       f"(best at separating good from defective, image AUROC {fmt(lat.loc[best, 'image_auroc'])}).")
+            if {"recall", "false_alarm_rate"} <= set(lat.columns):
+                fig = tradeoff_figure(lat.dropna(subset=["recall", "false_alarm_rate"]))
+                st.pyplot(fig)
+                plt.close(fig)
+                st.caption("The trade-off an inspector faces: catching more defects, raising fewer false alarms, "
+                           "or setting up a new product quickly. No method is best on all three.")
 
         with st.expander("What these numbers mean"):
             st.markdown(
